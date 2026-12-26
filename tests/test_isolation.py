@@ -64,7 +64,7 @@ class MeetingTests(unittest.TestCase):
 
     def test_retrieval_citations_are_numbered_excerpts(self):
         context = self.rag.format_docs([self.doc(page_content="hello", metadata={"chunk_index": 8})])
-        self.assertEqual(context, "[Transcript excerpt 9]\nhello")
+        self.assertEqual(context, "[Transcript excerpt 9] time unavailable\nhello")
 
     def test_only_expected_youtube_hosts(self):
         for url in ("https://www.youtube.com/watch?v=x", "https://youtu.be/x"):

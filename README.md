@@ -514,7 +514,7 @@ Mistral
 Answer
 ```
 
-Every transcript receives a unique in-memory Chroma collection; user sessions never reuse the old shared `meeting_transcript` collection. Transcript chat cites numbered text excerpts, not audio timestamps. Persistence is opt-in at the Python API level: pass `persist_directory` to `build_vector_store` and provide the exact collection name and directory when loading. Delete old `vector_db/` data locally if no longer needed. In-memory collections are retained until the app process exits; no persistence/retention guarantees for provider services are implied.
+Every transcript receives a unique in-memory Chroma collection; user sessions never reuse the old shared `meeting_transcript` collection. Transcript chat cites numbered evidence excerpts with available source-time ranges. Whisper uses model segment timing; Sarvam translation uses known input-window ranges (up to 25 seconds). The ranges are approximate evidence locations, not word-level times. Persistence is opt-in at the Python API level: pass `persist_directory` to `build_vector_store` and provide the exact collection name and directory when loading. Delete old `vector_db/` data locally if no longer needed. In-memory collections are retained until the app process exits; no persistence/retention guarantees for provider services are implied.
 
 ---
 
@@ -711,3 +711,29 @@ Consider starring the repository and using the project as a foundation for build
 ## Offline regression checks
 
 Run `python -m unittest discover -s tests -v` for mock-based regression checks (no providers, credentials or downloads). Live provider behavior and transcript citation accuracy still require validation.
+
+## Timestamped source evidence and offline demo
+
+The app and CLI preserve Whisper segment start/end times and Sarvam 25-second input
+windows. Chunk offsets are derived from actual WAV durations, including a shorter
+final chunk. RAG indexes adjacent segments with their source range and instructs
+the model to cite retrieved excerpt numbers and provided times. This is not an
+independent verification that an LLM claim is true; always inspect the cited text.
+
+Choose **Try synthetic meeting (offline)** in the Streamlit sidebar for an example
+report, transcript download and deterministic keyword evidence lookup with no
+provider credentials or network calls. Run `python -m core.demo` to reproduce the
+five authored fixture queries' top-1 keyword baseline. They are deliberately small,
+not an external benchmark or an evaluation of embeddings, speech recognition,
+or LLM factual accuracy. Speaker diarization is not implemented.
+
+### Local container build
+
+```sh
+docker build -t video-assistant .
+docker run --rm -p 8501:8501 --env-file .env video-assistant
+```
+
+The Dockerfile provides FFmpeg and dependencies; first live transcription or
+embedding use can download models. No paid calls or production deployment are
+performed by the offline demo. Container build was not exercised in the audit.

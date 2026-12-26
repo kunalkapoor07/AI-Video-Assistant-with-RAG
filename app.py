@@ -5,7 +5,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from dotenv import load_dotenv
 from utils.audio_processor import process_input, is_youtube_url
-from core.transcriber import transcribe_all
+from core.transcriber import transcribe_timed
+from core.timeline import render_transcript
+from core.demo import demo_result
 from core.summarizer import summarize, generate_title
 from core.extractor import extract_action_items, extract_key_decisions, extract_questions
 from core.rag_engine import build_rag_chain, ask_question
@@ -345,7 +347,8 @@ with st.sidebar:
 
     language = st.selectbox("Language", ["english", "hinglish"], index=0)
 
-    run_btn = st.button("⚡  Analyse", use_container_width=True)
+    run_btn = st.button("Analyse", use_container_width=True)
+    demo_btn = st.button("Try synthetic meeting (offline)", use_container_width=True)
 
     if st.session_state.pipeline_done:
         st.markdown("---")
@@ -364,6 +367,12 @@ with st.sidebar:
 st.markdown('<div class="hero-title">AI Video Assistant</div>', unsafe_allow_html=True)
 st.markdown('<div class="hero-sub">Transcribe · Summarise · Chat with your meetings</div>', unsafe_allow_html=True)
 st.markdown("---")
+
+if demo_btn:
+    st.session_state.result = demo_result()
+    st.session_state.pipeline_done = True
+    st.session_state.pipeline_steps = {}
+    st.session_state.chat_history = []
 
 # ── Run Pipeline ────────────────────────────────────────────────────────────────
 if run_btn:
@@ -401,7 +410,8 @@ if run_btn:
                 update_step("audio", "done")
 
                 update_step("transcript", "active")
-                transcript = transcribe_all(chunks, language)
+                segments = transcribe_timed(chunks, language)
+                transcript = render_transcript(segments)
                 update_step("transcript", "done")
 
             update_step("title", "active")
@@ -419,7 +429,7 @@ if run_btn:
             update_step("extract", "done")
 
             update_step("rag", "active")
-            rag_chain = build_rag_chain(transcript)
+            rag_chain = build_rag_chain(transcript, segments=segments)
             update_step("rag", "done")
 
             st.session_state.result = {
@@ -446,6 +456,9 @@ if run_btn:
 # ── Results ──────────────────────────────────────────────────────────────────────
 if st.session_state.result:
     r = st.session_state.result
+    if r.get("demo_mode"):
+        st.info("Synthetic example — keyword evidence search only, no AI or provider calls.")
+    st.download_button("Download timestamped transcript", r["transcript"], file_name="meeting-transcript.txt", mime="text/plain")
 
     # Title banner
     st.markdown(f"""
