@@ -1,3 +1,4 @@
+from tempfile import TemporaryDirectory
 from dotenv import load_dotenv
 from utils.audio_processor import process_input
 from core.transcriber import transcribe_all
@@ -11,10 +12,9 @@ load_dotenv()
 def run_pipeline(source :str, language :str = "english") -> dict:
     print("starting AI Video Assistant")
 
-    chunks = process_input(source)
-
-    transcript = transcribe_all(chunks,language)
-    print(f"raw transcription (first 300 characters ) {transcript[:300]}")
+    with TemporaryDirectory(prefix="meeting_") as work_dir:
+        chunks = process_input(source, work_dir=work_dir)
+        transcript = transcribe_all(chunks, language)
 
     title = generate_title(transcript)
 

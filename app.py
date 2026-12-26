@@ -1,7 +1,10 @@
 import streamlit as st
 import time
+from html import escape
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from dotenv import load_dotenv
-from utils.audio_processor import process_input
+from utils.audio_processor import process_input, is_youtube_url
 from core.transcriber import transcribe_all
 from core.summarizer import summarize, generate_title
 from core.extractor import extract_action_items, extract_key_decisions, extract_questions
@@ -336,7 +339,9 @@ with st.sidebar:
     st.markdown("---")
 
     st.markdown('<span class="badge badge-purple">Input</span>', unsafe_allow_html=True)
-    source = st.text_input("YouTube URL or File Path", placeholder="https://youtube.com/watch?v=... or /path/to/file.mp4")
+    source = st.text_input("YouTube URL", placeholder="https://youtube.com/watch?v=...")
+    uploaded = st.file_uploader("Or upload local media", type=["mp4", "mov", "mkv", "webm", "mp3", "wav", "m4a", "ogg"])
+    st.caption("Only analyze meetings you have permission to process. Audio and transcript may be sent to configured AI providers.")
 
     language = st.selectbox("Language", ["english", "hinglish"], index=0)
 
@@ -362,8 +367,14 @@ st.markdown("---")
 
 # ── Run Pipeline ────────────────────────────────────────────────────────────────
 if run_btn:
-    if not source.strip():
-        st.error("Please enter a YouTube URL or file path.")
+    if not source.strip() and uploaded is None:
+        st.error("Please enter a YouTube URL or upload a media file.")
+    elif source.strip() and uploaded is not None:
+        st.error("Choose either a YouTube URL or a media upload.")
+    elif source.strip() and not is_youtube_url(source.strip()):
+        st.error("Only YouTube URLs are supported; use the uploader for local files.")
+    elif uploaded is not None and uploaded.size > 100 * 1024 * 1024:
+        st.error("Uploads are limited to 100 MiB.")
     else:
         st.session_state.pipeline_done = False
         st.session_state.result = None
@@ -380,12 +391,18 @@ if run_btn:
                 st.info("⚙️ Pipeline running — see sidebar for live status…")
 
             update_step("audio", "active")
-            chunks = process_input(source)
-            update_step("audio", "done")
+            with TemporaryDirectory(prefix="meeting_") as work_dir:
+                media = source.strip()
+                if uploaded is not None:
+                    file_path = Path(work_dir) / ("upload" + Path(uploaded.name).suffix.lower())
+                    file_path.write_bytes(uploaded.getbuffer())
+                    media = str(file_path)
+                chunks = process_input(media, work_dir=work_dir)
+                update_step("audio", "done")
 
-            update_step("transcript", "active")
-            transcript = transcribe_all(chunks, language)
-            update_step("transcript", "done")
+                update_step("transcript", "active")
+                transcript = transcribe_all(chunks, language)
+                update_step("transcript", "done")
 
             update_step("title", "active")
             title = generate_title(transcript)
@@ -424,7 +441,7 @@ if run_btn:
             for k in ["audio","transcript","title","summary","extract","rag"]:
                 if st.session_state.pipeline_steps.get(k) == "active":
                     st.session_state.pipeline_steps[k] = "pending"
-            progress_placeholder.error(f"❌ Error: {e}")
+            progress_placeholder.error("Processing failed. Check your media, provider configuration and connection, then retry.")
 
 # ── Results ──────────────────────────────────────────────────────────────────────
 if st.session_state.result:
@@ -435,7 +452,7 @@ if st.session_state.result:
     <div class="card">
         <div class="card-title">📌 Session Title</div>
         <div style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:700;color:var(--text)">
-            {r['title']}
+            {escape(str(r['title']))}
         </div>
     </div>""", unsafe_allow_html=True)
 
@@ -446,12 +463,12 @@ if st.session_state.result:
         st.markdown(f"""
         <div class="card">
             <div class="card-title">📋 Summary</div>
-            <div class="card-content">{r['summary']}</div>
+            <div class="card-content">{escape(str(r['summary']))}</div>
         </div>""", unsafe_allow_html=True)
 
     with col2:
         with st.expander("📝 Full Transcript", expanded=False):
-            st.markdown(f'<div class="transcript-box">{r["transcript"]}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="transcript-box">{escape(str(r["transcript"]))}</div>', unsafe_allow_html=True)
 
     # Second row: action items | decisions | questions
     c1, c2, c3 = st.columns(3, gap="medium")
@@ -460,21 +477,21 @@ if st.session_state.result:
         st.markdown(f"""
         <div class="card">
             <div class="card-title">✅ Action Items</div>
-            <div class="card-content">{r['action_items']}</div>
+            <div class="card-content">{escape(str(r['action_items']))}</div>
         </div>""", unsafe_allow_html=True)
 
     with c2:
         st.markdown(f"""
         <div class="card">
             <div class="card-title">🔑 Key Decisions</div>
-            <div class="card-content">{r['key_decisions']}</div>
+            <div class="card-content">{escape(str(r['key_decisions']))}</div>
         </div>""", unsafe_allow_html=True)
 
     with c3:
         st.markdown(f"""
         <div class="card">
             <div class="card-title">❓ Open Questions</div>
-            <div class="card-content">{r['open_questions']}</div>
+            <div class="card-content">{escape(str(r['open_questions']))}</div>
         </div>""", unsafe_allow_html=True)
 
     st.markdown("---")
@@ -490,13 +507,13 @@ if st.session_state.result:
                 chat_html += f"""
                 <div class="chat-msg" style="align-items:flex-end">
                     <span class="chat-label user-label">You</span>
-                    <div class="chat-bubble user-bubble">{msg['content']}</div>
+                    <div class="chat-bubble user-bubble">{escape(str(msg['content']))}</div>
                 </div>"""
             else:
                 chat_html += f"""
                 <div class="chat-msg" style="align-items:flex-start">
                     <span class="chat-label bot-label">🤖 Assistant</span>
-                    <div class="chat-bubble bot-bubble">{msg['content']}</div>
+                    <div class="chat-bubble bot-bubble">{escape(str(msg['content']))}</div>
                 </div>"""
         chat_html += '</div>'
         st.markdown(chat_html, unsafe_allow_html=True)
@@ -515,11 +532,15 @@ if st.session_state.result:
         send_btn = st.button("Send →", use_container_width=True)
 
     if send_btn and user_input.strip():
-        with st.spinner("Thinking…"):
-            answer = ask_question(r["rag_chain"], user_input.strip())
-        st.session_state.chat_history.append({"role": "user",      "content": user_input.strip()})
-        st.session_state.chat_history.append({"role": "assistant", "content": answer})
-        st.rerun()
+        try:
+            with st.spinner("Thinking…"):
+                answer = ask_question(r["rag_chain"], user_input.strip())
+        except Exception:
+            st.error("The AI provider could not answer. Please retry.")
+        else:
+            st.session_state.chat_history.append({"role": "user", "content": user_input.strip()})
+            st.session_state.chat_history.append({"role": "assistant", "content": answer})
+            st.rerun()
 
     if st.session_state.chat_history:
         if st.button("🗑️ Clear Chat", type="secondary"):

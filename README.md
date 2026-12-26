@@ -388,7 +388,7 @@ Then open the local Streamlit URL shown in the terminal.
 
 In the sidebar:
 
-1. Enter a YouTube URL or local file path.
+1. Enter a YouTube URL or upload a local audio/video file (up to 100 MiB; up to two hours). The CLI retains local path support.
 2. Select `english` or `hinglish`.
 3. Click **Analyse**.
 4. Wait for the pipeline to finish.
@@ -514,13 +514,7 @@ Mistral
 Answer
 ```
 
-The vector database is stored locally in:
-
-```text
-vector_db/
-```
-
-This directory is generated at runtime and should generally not be committed to GitHub.
+Every transcript receives a unique in-memory Chroma collection; user sessions never reuse the old shared `meeting_transcript` collection. Transcript chat cites numbered text excerpts, not audio timestamps. Persistence is opt-in at the Python API level: pass `persist_directory` to `build_vector_store` and provide the exact collection name and directory when loading. Delete old `vector_db/` data locally if no longer needed. In-memory collections are retained until the app process exits; no persistence/retention guarantees for provider services are implied.
 
 ---
 
@@ -550,6 +544,9 @@ Interactive RAG Chat
 
 - API keys should be stored in environment variables.
 - Do not upload `.env` to GitHub.
+- Only analyze recordings you have permission to process. Audio/transcript data can be sent to external providers.
+- The browser accepts uploaded media rather than arbitrary server file paths and limits URL input to YouTube.
+- Temporary processing audio is removed on success/failure in the app and CLI.
 - Avoid committing downloaded meeting recordings or audio.
 - Avoid committing generated vector databases.
 - Review your `.gitignore` before publishing the repository.
@@ -709,3 +706,8 @@ Built as an end-to-end AI application combining speech processing, LLMs, summari
 ## ⭐ If You Find This Project Useful
 
 Consider starring the repository and using the project as a foundation for building more advanced AI-powered meeting assistants.
+
+
+## Offline regression checks
+
+Run `python -m unittest discover -s tests -v` for mock-based regression checks (no providers, credentials or downloads). Live provider behavior and transcript citation accuracy still require validation.
