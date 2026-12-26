@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Offline interactive evidence-retrieval demo for AI Video Assistant.">
+<title>Meeting Lens | AI Video Assistant demo</title>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header class="top"><a class="brand" href="./">Meeting Lens<span> / AI Video Assistant</span></a><a href="https://github.com/kunalkapoor07/AI-Video-Assistant-with-RAG">Source repository ↗</a></header>
+<main>
+<section class="intro"><p class="eyebrow">SYNTHETIC MEETING · OFFLINE DEMO</p><h1>Find the moment that matters.</h1><p>Explore a timestamped example transcript and retrieve supporting excerpts by keyword. This static demo does not upload media, transcribe audio, generate AI answers, or call model providers.</p></section>
+<section class="overview" aria-label="Meeting overview">
+<div class="card"><p class="label">Meeting</p><h2 id="meeting-title"></h2><p id="meeting-summary"></p></div>
+<div class="card metric"><span>Source windows</span><strong id="window-count"></strong><span>Timestamped evidence</span></div>
+<div class="card metric"><span>Last source time</span><strong id="duration"></strong><span>Synthetic recording timeline</span></div>
+</section>
+<div class="workspace">
+<section class="card search" aria-labelledby="search-title"><p class="eyebrow">EVIDENCE SEARCH</p><h2 id="search-title">Ask about the meeting</h2><p class="muted">Keyword search returns verbatim source text, not a generated answer.</p>
+<form id="search-form"><label for="query">Your question</label><div class="input-row"><input id="query" type="search" placeholder="Who owns the onboarding checklist?" required><button type="submit">Search</button></div></form>
+<div class="suggestions" aria-label="Sample queries"><button type="button">onboarding checklist</button><button type="button">pilot budget</button><button type="button">usability interviews</button><button type="button">export button</button></div>
+<p id="result-status" class="muted" aria-live="polite">Try a sample question to get started.</p><div id="results"></div>
+</section>
+<section class="card transcript" aria-labelledby="transcript-title"><div class="head-row"><div><p class="eyebrow">SOURCE RECORD</p><h2 id="transcript-title">Transcript</h2></div><button type="button" class="secondary" id="download">Download .txt</button></div><ol id="timeline"></ol></section>
+</div>
+<section class="overview summary" aria-label="Pre-authored notes"><div class="card"><h2>Action items</h2><p id="actions"></p></div><div class="card"><h2>Decisions</h2><p id="decisions"></p></div><div class="card"><h2>Open questions</h2><p id="questions"></p></div></section>
+</main><footer>Evidence uses the repository’s six-segment authored fixture. No audio, provider inference, independent evaluation or speaker identification is performed in this demonstration. <a href="https://github.com/kunalkapoor07/AI-Video-Assistant-with-RAG#timestamped-source-evidence-and-offline-demo">Implementation notes</a></footer>
+<script type="module" src="app.mjs"></script></body></html>
