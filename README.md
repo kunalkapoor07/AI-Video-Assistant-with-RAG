@@ -8,7 +8,7 @@ AI Video Assistant is an AI-powered meeting/video analysis application that conv
 
 The Vercel entry point is `asgi.py`, which serves `web_app.py` using the lightweight dependencies in `requirements.txt`. The hosted app opens with a fictional team meeting and an interactive brief. Visitors can also paste plain text, SRT, or VTT and search the transcript without a model key. Results cite original timestamps when the transcript contains them.
 
-To run the hosted version locally, install `requirements.txt` and start `streamlit run web_app.py`. To deploy it, import this repository into Vercel with the repository root as the project root. No provider settings are required for the example or transcript search. The health endpoint is `/_stcore/health`.
+To run the hosted version locally, install `requirements.txt` and start `streamlit run web_app.py`. To deploy it, import this repository into Vercel with the repository root as the project root. The checked-in `vercel.json` selects the Python framework preset. No provider settings are required for the example or transcript search. The health endpoint is `/_stcore/health`.
 
 | Optional environment variable | Purpose |
 | --- | --- |
