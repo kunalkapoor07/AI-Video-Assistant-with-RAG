@@ -4,6 +4,20 @@
 
 AI Video Assistant is an AI-powered meeting/video analysis application that converts YouTube videos or local audio/video files into useful, searchable meeting intelligence.
 
+## Hosted workspace
+
+The Vercel entry point is `asgi.py`, which serves `web_app.py` using the lightweight dependencies in `requirements.txt`. The hosted app opens with a fictional team meeting and an interactive brief. Visitors can also paste plain text, SRT, or VTT and search the transcript without a model key. Results cite original timestamps when the transcript contains them.
+
+To run the hosted version locally, install `requirements.txt` and start `streamlit run web_app.py`. To deploy it, import this repository into Vercel with the repository root as the project root. No provider settings are required for the example or transcript search. The health endpoint is `/_stcore/health`.
+
+| Optional environment variable | Purpose |
+| --- | --- |
+| `VIDEO_ASSISTANT_ACCESS_CODE` | Protect paid provider actions. Use a long, unique code. |
+| `MISTRAL_API_KEY` | Generate a meeting brief from a loaded transcript. |
+| `OPENAI_API_KEY` | Transcribe an authorized recording of up to 4 MB. |
+
+An access code is required to enable either provider. Transcription uploads go to OpenAI and generated briefs send the transcript to Mistral. Use recordings you have permission to share. The hosted app keeps working data in the current browser session. It handles small uploads and transcripts. The local workflow below supports longer media and its original processing stack.
+
 The system combines speech-to-text, LLM-based summarisation, structured information extraction, embeddings, vector search, and Retrieval-Augmented Generation (RAG) to let users analyse a meeting and ask questions about its transcript.
 
 ---
@@ -151,7 +165,7 @@ AI-Video-Assistant/
 ├── app.py
 ├── main.py
 ├── test.py
-├── Requirements.txt
+├── requirements-local.txt
 ├── .gitignore
 │
 ├── core/
@@ -316,7 +330,7 @@ source .venv/bin/activate
 ### 3. Install Python dependencies
 
 ```bash
-pip install -r Requirements.txt
+pip install -r requirements-local.txt
 ```
 
 ### 4. Install FFmpeg
@@ -560,7 +574,7 @@ Interactive RAG Chat
 
 This repository is designed as an AI meeting/video intelligence project.
 
-Some dependencies listed in `Requirements.txt` are broader than the modules currently imported by the main pipeline. The README documents the implementation found in the provided project rather than changing the existing source code.
+Some dependencies listed in `requirements-local.txt` are broader than the modules imported by the local pipeline.
 
 The project also relies on external services/models:
 
