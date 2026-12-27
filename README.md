@@ -402,7 +402,7 @@ Then open the local Streamlit URL shown in the terminal.
 
 In the sidebar:
 
-1. Enter a YouTube URL or local file path.
+1. Enter a YouTube URL or upload a local audio/video file (up to 100 MiB; up to two hours). The CLI retains local path support.
 2. Select `english` or `hinglish`.
 3. Click **Analyse**.
 4. Wait for the pipeline to finish.
@@ -528,13 +528,7 @@ Mistral
 Answer
 ```
 
-The vector database is stored locally in:
-
-```text
-vector_db/
-```
-
-This directory is generated at runtime and should generally not be committed to GitHub.
+Every transcript receives a unique in-memory Chroma collection; user sessions never reuse the old shared `meeting_transcript` collection. Transcript chat cites numbered evidence excerpts with available source-time ranges. Whisper uses model segment timing; Sarvam translation uses known input-window ranges (up to 25 seconds). The ranges are approximate evidence locations, not word-level times. Persistence is opt-in at the Python API level: pass `persist_directory` to `build_vector_store` and provide the exact collection name and directory when loading. Delete old `vector_db/` data locally if no longer needed. In-memory collections are retained until the app process exits; no persistence/retention guarantees for provider services are implied.
 
 ---
 
@@ -564,6 +558,9 @@ Interactive RAG Chat
 
 - API keys should be stored in environment variables.
 - Do not upload `.env` to GitHub.
+- Only analyze recordings you have permission to process. Audio/transcript data can be sent to external providers.
+- The browser accepts uploaded media rather than arbitrary server file paths and limits URL input to YouTube.
+- Temporary processing audio is removed on success/failure in the app and CLI.
 - Avoid committing downloaded meeting recordings or audio.
 - Avoid committing generated vector databases.
 - Review your `.gitignore` before publishing the repository.
@@ -723,3 +720,34 @@ Built as an end-to-end AI application combining speech processing, LLMs, summari
 ## ⭐ If You Find This Project Useful
 
 Consider starring the repository and using the project as a foundation for building more advanced AI-powered meeting assistants.
+
+
+## Offline regression checks
+
+Run `python -m unittest discover -s tests -v` for mock-based regression checks (no providers, credentials or downloads). Live provider behavior and transcript citation accuracy still require validation.
+
+## Timestamped source evidence and offline demo
+
+The app and CLI preserve Whisper segment start/end times and Sarvam 25-second input
+windows. Chunk offsets are derived from actual WAV durations, including a shorter
+final chunk. RAG indexes adjacent segments with their source range and instructs
+the model to cite retrieved excerpt numbers and provided times. This is not an
+independent verification that an LLM claim is true; always inspect the cited text.
+
+Choose **Try synthetic meeting (offline)** in the Streamlit sidebar for an example
+report, transcript download and deterministic keyword evidence lookup with no
+provider credentials or network calls. Run `python -m core.demo` to reproduce the
+five authored fixture queries' top-1 keyword baseline. They are deliberately small,
+not an external benchmark or an evaluation of embeddings, speech recognition,
+or LLM factual accuracy. Speaker diarization is not implemented.
+
+### Local container build
+
+```sh
+docker build -t video-assistant .
+docker run --rm -p 8501:8501 --env-file .env video-assistant
+```
+
+The Dockerfile provides FFmpeg and dependencies; first live transcription or
+embedding use can download models. No paid calls or production deployment are
+performed by the offline demo. Container build was not exercised in the audit.

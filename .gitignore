@@ -1,7 +1,9 @@
-.env
+.env*
+!.env.example
 __pycache__/
 *.py[cod]
 .vercel/
 .venv/
-.vercel
-.env*
+vector_db/
+downloades/
+.pytest_cache/
