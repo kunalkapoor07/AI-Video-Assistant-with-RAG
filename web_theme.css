@@ -1,0 +1,39 @@
+[data-testid="stMainBlockContainer"] {
+    max-width: 1130px;
+    padding: 4.2rem clamp(1rem, 4vw, 2rem) 3rem;
+}
+.va-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: clamp(1.3rem, 4vw, 2.5rem);
+    border: 1px solid #414f79;
+    border-radius: 1.15rem;
+    background: radial-gradient(ellipse at 92% 10%, #392d69, transparent 62%),
+        linear-gradient(125deg, #202545, #151e38 64%);
+}
+.va-hero h1 {
+    max-width: 18ch;
+    padding: 0;
+    margin: 0;
+    color: #f3f1ff;
+    font-size: clamp(2.1rem, 5vw, 3.4rem);
+    letter-spacing: -0.045em;
+}
+.va-hero p {
+    max-width: 42ch;
+    margin: 0.6rem 0 0;
+    color: #bdc8e7;
+    font-size: 1.05rem;
+}
+.va-wave {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 54%;
+    background: repeating-linear-gradient(90deg, transparent 0 17px, #b4a8ff40 17px 19px),
+        radial-gradient(ellipse, #ab96ff36, transparent 70%);
+    mask-image: radial-gradient(ellipse at 78% 48%, black, transparent 72%);
+}
+@media (max-width: 560px) {
+    .va-wave { opacity: 0.5; }
+}
