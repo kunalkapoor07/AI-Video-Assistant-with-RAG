@@ -1,26 +1,89 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Offline interactive evidence-retrieval demo for AI Video Assistant.">
-<title>Meeting Lens | AI Video Assistant demo</title>
-<link rel="stylesheet" href="style.css">
-</head><body>
-<header class="top"><a class="brand" href="./">Meeting Lens<span> / AI Video Assistant</span></a><a href="https://github.com/kunalkapoor07/AI-Video-Assistant-with-RAG">Source repository ↗</a></header>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask your meeting | AI Video Assistant</title>
+<meta name="description" content="Paste a meeting transcript to list its action items, ask questions, and jump to the moment each answer came from. Runs in your browser.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <p><strong>AI Video Assistant</strong></p>
+  <a href="https://github.com/kunalkapoor07/AI-Video-Assistant-with-RAG">Code and full app on GitHub</a>
+</header>
 <main>
-<section class="intro"><p class="eyebrow">SYNTHETIC MEETING · OFFLINE DEMO</p><h1>Find the moment that matters.</h1><p>Explore a timestamped example transcript and retrieve supporting excerpts by keyword. This static demo does not upload media, transcribe audio, generate AI answers, or call model providers.</p></section>
-<section class="overview" aria-label="Meeting overview">
-<div class="card"><p class="label">Meeting</p><h2 id="meeting-title"></h2><p id="meeting-summary"></p></div>
-<div class="card metric"><span>Source windows</span><strong id="window-count"></strong><span>Timestamped evidence</span></div>
-<div class="card metric"><span>Last source time</span><strong id="duration"></strong><span>Synthetic recording timeline</span></div>
-</section>
-<div class="workspace">
-<section class="card search" aria-labelledby="search-title"><p class="eyebrow">EVIDENCE SEARCH</p><h2 id="search-title">Ask about the meeting</h2><p class="muted">Keyword search returns verbatim source text, not a generated answer.</p>
-<form id="search-form"><label for="query">Your question</label><div class="input-row"><input id="query" type="search" placeholder="Who owns the onboarding checklist?" required><button type="submit">Search</button></div></form>
-<div class="suggestions" aria-label="Sample queries"><button type="button">onboarding checklist</button><button type="button">pilot budget</button><button type="button">usability interviews</button><button type="button">export button</button></div>
-<p id="result-status" class="muted" aria-live="polite">Try a sample question to get started.</p><div id="results"></div>
-</section>
-<section class="card transcript" aria-labelledby="transcript-title"><div class="head-row"><div><p class="eyebrow">SOURCE RECORD</p><h2 id="transcript-title">Transcript</h2></div><button type="button" class="secondary" id="download">Download .txt</button></div><ol id="timeline"></ol></section>
-</div>
-<section class="overview summary" aria-label="Pre-authored notes"><div class="card"><h2>Action items</h2><p id="actions"></p></div><div class="card"><h2>Decisions</h2><p id="decisions"></p></div><div class="card"><h2>Open questions</h2><p id="questions"></p></div></section>
-</main><footer>Evidence uses the repository’s six-segment authored fixture. No audio, provider inference, independent evaluation or speaker identification is performed in this demonstration. <a href="https://github.com/kunalkapoor07/AI-Video-Assistant-with-RAG#timestamped-source-evidence-and-offline-demo">Implementation notes</a></footer>
-<script type="module" src="app.mjs"></script></body></html>
+  <section class="intro">
+    <div>
+      <h1 id="title"></h1>
+      <p id="about"></p>
+    </div>
+    <button type="button" id="open-load" class="primary">Use your own transcript</button>
+  </section>
+
+  <div class="workspace">
+    <div class="left">
+      <section aria-labelledby="ask-title">
+        <h2 id="ask-title">Ask about this meeting</h2>
+        <ol id="chat" aria-live="polite"></ol>
+        <form id="ask">
+          <label for="question" class="visually-hidden">Your question</label>
+          <input id="question" type="text" autocomplete="off" maxlength="200" placeholder="When is the launch?">
+          <button class="primary">Ask</button>
+        </form>
+        <p id="tries" class="tries"></p>
+        <p class="small">Answers quote the transcript word for word. No AI model runs on this page, so a differently worded question can miss.</p>
+      </section>
+
+      <section aria-labelledby="actions-title">
+        <h2 id="actions-title">Action items</h2>
+        <ul id="actions" class="notes"></ul>
+      </section>
+      <section aria-labelledby="decisions-title">
+        <h2 id="decisions-title">Decisions</h2>
+        <ul id="decisions" class="notes"></ul>
+      </section>
+      <section aria-labelledby="questions-title">
+        <h2 id="questions-title">Open questions</h2>
+        <ul id="questions" class="notes"></ul>
+        <p class="small">These lists come from sentence patterns, such as "Priya will send it by Friday". They miss some items, so check them against the transcript.</p>
+      </section>
+      <section aria-labelledby="save-title">
+        <h2 id="save-title">Save</h2>
+        <label>Meeting date <input id="date" type="date" required></label>
+        <div class="buttons">
+          <button type="button" id="save-md">Download notes</button>
+          <button type="button" id="save-ics">Download due dates for calendar</button>
+        </div>
+        <p id="save-note" class="small" aria-live="polite"></p>
+      </section>
+    </div>
+
+    <section class="transcript" aria-labelledby="transcript-title">
+      <h2 id="transcript-title">Transcript</h2>
+      <ol id="lines"></ol>
+    </section>
+  </div>
+</main>
+<button type="button" id="back" hidden>Back to where I was</button>
+<footer>Portfolio demo · Kunal Kapoor</footer>
+
+<dialog id="load" aria-labelledby="load-title">
+  <form id="load-form">
+    <h2 id="load-title">Use your own transcript</h2>
+    <p>Your transcript stays in this browser tab and is not sent or saved anywhere.</p>
+    <label>Meeting name <input id="new-title" maxlength="120" placeholder="Weekly planning"></label>
+    <label>Transcript file <input id="file" type="file" accept=".txt,.srt,.vtt,text/plain,text/vtt"></label>
+    <label>Or paste the text <textarea id="text" rows="9" placeholder="[00:22] Priya: I will prepare the recordings by Friday."></textarea></label>
+    <label>YouTube link, to open the video at each moment (optional) <input id="video" type="url" placeholder="https://www.youtube.com/watch?v=..."></label>
+    <p id="load-error" role="alert"></p>
+    <div class="buttons"><button class="primary">Load transcript</button><button type="button" id="cancel">Cancel</button><button type="button" id="sample">Load the sample</button></div>
+  </form>
+</dialog>
+<script src="shared.js"></script>
+<script src="meeting.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
