@@ -1,13 +1,13 @@
 [theme]
-base = "dark"
-primaryColor = "#a596ff"
-backgroundColor = "#0c1020"
-secondaryBackgroundColor = "#171e34"
-textColor = "#edf0ff"
-linkColor = "#bdacff"
-borderColor = "#344164"
+base = "light"
+primaryColor = "#a13d12"
+backgroundColor = "#fbfaf7"
+secondaryBackgroundColor = "#f1eee6"
+textColor = "#1e1d1a"
+linkColor = "#a13d12"
+borderColor = "#dfdbd0"
 showWidgetBorder = true
-baseRadius = "0.8rem"
+baseRadius = "0.4rem"
 
 [server]
 maxUploadSize = 4
