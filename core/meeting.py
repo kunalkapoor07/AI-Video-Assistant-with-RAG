@@ -170,8 +170,8 @@ def terms(text):
             if word not in _STOP]
 
 
-def find_passages(question, lines, limit=4):
-    """BM25 ranking. A line also gets a little credit from its neighbours, which often hold the topic."""
+def word_scores(question, lines):
+    """BM25: how strongly each line shares the question's words, with rare words counting more."""
     wanted = set(terms(question))
     bags = [Counter(terms(f"{line.speaker or ''} {line.text}")) for line in lines]
     average = sum(sum(bag.values()) for bag in bags) / len(bags) or 1
@@ -183,6 +183,19 @@ def find_passages(question, lines, limit=4):
             math.log(1 + (len(bags) - spread[word] + 0.5) / (spread[word] + 0.5))
             * bag[word] * 2.2 / (bag[word] + 1.2 * (0.25 + 0.75 * length))
             for word in wanted if bag[word]))
+    return own
+
+
+def find_passages(question, lines, limit=4, meaning=None):
+    """The best lines for a question, best first.
+
+    By words alone, a line also gets a little credit from its neighbours, which
+    often hold the topic. With meaning = (line vectors, question vector) from
+    core/embedder.py, lines that say the same thing in other words count too.
+    """
+    own = word_scores(question, lines)
+    if meaning is not None:
+        return _by_meaning(own, lines, limit, *meaning)
     scores = [score and score + 0.2 * (sum(own[max(0, i - 1):i]) + sum(own[i + 1:i + 2])) for i, score in enumerate(own)]
     # "When" should prefer a line that names a time, and "how much" one that names an amount.
     for asks, has in _WANTS:
@@ -192,6 +205,44 @@ def find_passages(question, lines, limit=4):
     ranked = sorted((i for i, score in enumerate(scores) if score > 0 and score >= best * 0.35),
                     key=lambda i: (-scores[i], i))
     return [lines[i] for i in ranked[:limit]]
+
+
+NEARBY = (0.1, 0.3, 0.6, 1.0, 0.6, 0.3, 0.1)   # credit for words up to three lines away
+CLOSE = 0.25                                   # a line less like the question than this is not about it
+
+
+def worth_reading(line):
+    """Lines such as "Yeah, okay" carry no topic, so they get no vector."""
+    return len(line.text.split()) > 3
+
+
+def _standard(values):
+    mean = sum(values) / len(values)
+    spread = math.sqrt(sum((v - mean) ** 2 for v in values) / len(values))
+    return [(v - mean) / (spread + 1e-9) for v in values]
+
+
+def _by_meaning(own, lines, limit, vectors, wanted):
+    """Add up how close the line is, how close the talk around it is, and the shared words."""
+    count, reach = len(lines), min(8, len(lines) // 20)
+    size = len(wanted)
+    weights = [min(40, len(line.text.split())) if any(vector) else 0 for line, vector in zip(lines, vectors)]
+    alike = [sum(a * b for a, b in zip(vector, wanted)) for vector in vectors]
+    # The average direction of the lines around each line, from running totals.
+    totals = [[0.0] * size]
+    for vector, weight in zip(vectors, weights):
+        totals.append([t + v * weight for t, v in zip(totals[-1], vector)])
+    around = []
+    for i in range(count):
+        low, high = totals[max(0, i - reach)], totals[min(count, i + reach + 1)]
+        total = [b - a for a, b in zip(low, high)]
+        length = math.sqrt(sum(t * t for t in total))
+        around.append(sum(t * w for t, w in zip(total, wanted)) / length if length > 1e-9 else 0.0)
+    words = [sum(weight * own[i + step - 3] for step, weight in enumerate(NEARBY) if 0 <= i + step - 3 < count) for i in range(count)]
+    most = max(words)
+    scores = [a + b + (1.5 * w / most if most else 0) for a, b, w in zip(_standard(alike), _standard(around), words)]
+    kept = [i for i in range(count) if own[i] > 0 or alike[i] >= CLOSE]
+    return [lines[i] for i in sorted(kept, key=lambda i: (-scores[i], i))[:limit]]
 
 
 def answer_from_notes(question, notes, lines):
@@ -209,13 +260,13 @@ def answer_from_notes(question, notes, lines):
     return kind, chosen
 
 
-def reply(question, lines, notes):
+def reply(question, lines, notes, meaning=None):
     """An answer made only of the transcript's own words, with the lines it came from."""
     listed = answer_from_notes(question, notes, lines)
     if listed:
         kind, chosen = listed
         return {"kind": kind, "notes": chosen, "lines": [lines[n] for n in sorted({x.line - 1 for x in chosen})]}
-    found = find_passages(question, lines)
+    found = find_passages(question, lines, meaning=meaning)
     return {"kind": "passages" if found else "none", "notes": [], "lines": found}
 
 

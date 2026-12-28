@@ -87,7 +87,8 @@ class Evaluation(unittest.TestCase):
         unseen = [c for c in json.loads(CASES.read_text(encoding="utf-8")) if not c["used_for_rules"]]
         self.assertEqual({name: (r["correct"], r["found"], r["expected"]) for name, r in score(unseen).items()}, {
             "actions": (10, 10, 11), "decisions": (2, 2, 4), "questions": (3, 6, 4), "owner and due date": (10, 11, 11),
-            "right line first": (11, 17, 17), "right line in top 3": (14, 17, 17)})
+            "by words, right line first": (11, 17, 17), "by words, in the top 3": (14, 17, 17),
+        "by meaning, right line first": (14, 17, 17), "by meaning, in the top 3": (14, 17, 17)})
 
 
 if __name__ == "__main__":

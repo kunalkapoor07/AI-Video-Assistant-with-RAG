@@ -6,7 +6,9 @@ labelled first and are reported separately. Run: python -m evaluation.score
 import json
 from pathlib import Path
 
+from core.embedder import embed
 from core.meeting import find_notes, find_passages, read_transcript, seconds
+from evaluation.real_meetings import vectors_for
 
 CASES = Path(__file__).with_name("meetings.json")
 
@@ -27,13 +29,15 @@ def score_meeting(case):
     result["owner and due date"] = {
         "correct": sum((note.owner, note.due and note.due.lower()) == details[start[note.line]] for note in matched),
         "found": len(matched), "expected": len(matched)}
-    first = top = 0
-    for question, at in case["asks"]:
-        hits = [line.start for line in find_passages(question, lines, limit=3)]
-        first += hits[:1] == [seconds(at)]
-        top += seconds(at) in hits
-    result["right line first"] = {"correct": first, "found": len(case["asks"]), "expected": len(case["asks"])}
-    result["right line in top 3"] = {"correct": top, "found": len(case["asks"]), "expected": len(case["asks"])}
+    vectors, asked = vectors_for(lines), embed([question for question, _ in case["asks"]]).tolist()
+    for name in ("words", "meaning"):
+        first = top = 0
+        for (question, at), vector in zip(case["asks"], asked):
+            hits = [line.start for line in find_passages(question, lines, 3, (vectors, vector) if name == "meaning" else None)]
+            first += hits[:1] == [seconds(at)]
+            top += seconds(at) in hits
+        result[f"by {name}, right line first"] = {"correct": first, "found": len(case["asks"]), "expected": len(case["asks"])}
+        result[f"by {name}, in the top 3"] = {"correct": top, "found": len(case["asks"]), "expected": len(case["asks"])}
     return result
 
 
@@ -52,4 +56,4 @@ if __name__ == "__main__":
     for title, used in (("Used while writing the rules", True), ("Not used while writing the rules", False)):
         print(title)
         for name, row in score([c for c in everything if c["used_for_rules"] is used]).items():
-            print(f"  {name:22}{row['correct']:3} right of {row['found']:3} given, {row['expected']:3} expected")
+            print(f"  {name:30}{row['correct']:3} right of {row['found']:3} given, {row['expected']:3} expected")

@@ -24,6 +24,7 @@ function openMeeting(title, transcript, video = "", sample = false) {
   drawNotes();
   drawLines();
   drawTries();
+  prepareMeaning();
 }
 
 /* ---------- Moments ---------- */
@@ -84,13 +85,16 @@ function drawTries() {
   $("tries").replaceChildren(...tries.map((text) => el("button", { type: "button", onclick: () => ask(text) }, text)));
 }
 const HEADS = { actions: "action item", decisions: "decision", questions: "open question", passages: "matching passage" };
-function ask(question) {
-  const { lines, notes } = meeting;
-  const answer = reply(question, lines, notes);
+async function ask(question) {
+  const current = meeting, { lines, notes } = current;
+  const meaning = current.vectors && $("meaning").checked ? [current.vectors, (await model.embed([question]))[0]] : null;
+  if (current !== meeting) return;
+  const answer = reply(question, lines, notes, meaning);
   const count = answer.notes.length || answer.lines.length;
   const body = el("div", { class: "answer" });
   if (!count) {
-    body.append(el("p", {}, answer.kind === "none" ? "Nothing in the transcript matches those words. Try a name or term people used in the meeting."
+    body.append(el("p", {}, answer.kind === "none" ? meaning ? "Nothing in the transcript is close to that question."
+      : "Nothing in the transcript matches those words. Try a name or term people used in the meeting, or turn on search by meaning."
       : `No ${HEADS[answer.kind]}s were found.`));
   } else {
     body.append(el("p", {}, `${count} ${HEADS[answer.kind]}${count === 1 ? "" : "s"}`));
@@ -110,6 +114,34 @@ $("ask").addEventListener("submit", (event) => {
   $("question").value = "";
   ask(question);
 });
+
+/* ---------- Search by meaning ---------- */
+const OFFER = "Finds lines that say the same thing in other words. A small AI model downloads once (about 38 MB) and runs in this browser, so nothing is sent.";
+let model = null;
+const say = (text) => { $("meaning-note").textContent = text; };
+async function prepareMeaning() {
+  if (!$("meaning").checked) { say(OFFER); return; }
+  const current = meeting, wanted = () => current === meeting && $("meaning").checked;
+  if (current.vectors) { say("On for this meeting."); return; }
+  try {
+    say("Downloading the model.");
+    const loaded = await import("./search.mjs");
+    await loaded.load((share) => { if (wanted()) say(`Downloading the model, ${Math.round(share * 100)}%.`); });
+    model = loaded;
+    if (!wanted()) return;
+    const read = current.lines.filter(worthReading), blank = new Array(384).fill(0);
+    const vectors = await model.embed(read.map((line) => (line.speaker ? `${line.speaker}: ${line.text}` : line.text)),
+      (share) => { if (wanted()) say(`Reading the meeting, ${Math.round(share * 100)}%. You can ask already, by words only.`); });
+    current.vectors = current.lines.map((line) => (worthReading(line) ? vectors[read.indexOf(line)] : blank));
+    if (wanted()) say("On for this meeting.");
+  } catch {
+    if (!wanted()) return;
+    $("meaning").checked = false;
+    say(location.protocol === "file:" ? "Search by meaning needs the live page, because browsers block it in a file opened from disk."
+      : "The model could not be loaded here, so questions still search by words.");
+  }
+}
+$("meaning").addEventListener("change", prepareMeaning);
 
 /* ---------- Save ---------- */
 function save(name, text, type) {

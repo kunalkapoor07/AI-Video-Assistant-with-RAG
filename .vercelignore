@@ -1,0 +1,3 @@
+# The browser demo has its own copy of these large files. The hosted app does not use them.
+docs/model
+docs/onnxruntime

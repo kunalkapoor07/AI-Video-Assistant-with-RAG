@@ -99,7 +99,7 @@ function stem(word) {
 const terms = (text) => (text.toLowerCase().replaceAll("'s", "").replaceAll("\u2019s", "").match(/[\p{L}\p{N}]+/gu) || [])
   .filter((word) => !STOP.has(word)).map(stem);
 
-function findPassages(question, lines, limit = 4) {
+function wordScores(question, lines) {
   const wanted = [...new Set(terms(question))];
   const bags = lines.map((line) => {
     const bag = new Map();
@@ -108,12 +108,17 @@ function findPassages(question, lines, limit = 4) {
   });
   const size = (bag) => [...bag.values()].reduce((a, b) => a + b, 0);
   const average = bags.reduce((sum, bag) => sum + size(bag), 0) / bags.length || 1;
-  const own = bags.map((bag) => wanted.reduce((sum, word) => {
+  return bags.map((bag) => wanted.reduce((sum, word) => {
     const count = bag.get(word) || 0;
     const spread = bags.filter((b) => b.has(word)).length;
     return sum + Math.log(1 + (bags.length - spread + 0.5) / (spread + 0.5))
       * count * 2.2 / (count + 1.2 * (0.25 + 0.75 * size(bag) / average));
   }, 0));
+}
+
+function findPassages(question, lines, limit = 4, meaning = null) {
+  const own = wordScores(question, lines);
+  if (meaning) return byMeaning(own, lines, limit, ...meaning);
   const boosts = WANTS.filter(([asks]) => asks.test(question.trim())).map(([, has]) => has);
   const scores = own.map((score, i) => score && score + 0.2 * ((own[i - 1] || 0) + (own[i + 1] || 0)))
     .map((score, i) => boosts.reduce((s, has) => (has.test(lines[i].text) ? s * 1.5 : s), score));
@@ -122,8 +127,35 @@ function findPassages(question, lines, limit = 4) {
     .sort((a, b) => b.score - a.score || a.i - b.i).slice(0, limit).map((x) => lines[x.i]);
 }
 
+/* Add up how close the line is, how close the talk around it is, and the shared words. */
+const NEARBY = [0.1, 0.3, 0.6, 1, 0.6, 0.3, 0.1], CLOSE = 0.25;
+const worthReading = (line) => line.text.split(/\s+/).length > 3;
+const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+function standard(values) {
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  const spread = Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length);
+  return values.map((v) => (v - mean) / (spread + 1e-9));
+}
+function byMeaning(own, lines, limit, vectors, wanted) {
+  const count = lines.length, reach = Math.min(8, Math.floor(count / 20));
+  const weights = lines.map((line, i) => (vectors[i].some(Boolean) ? Math.min(40, line.text.split(/\s+/).length) : 0));
+  const alike = vectors.map((vector) => dot(vector, wanted));
+  const totals = [wanted.map(() => 0)];
+  vectors.forEach((vector, i) => totals.push(vector.map((v, d) => totals[i][d] + v * weights[i])));
+  const around = lines.map((_, i) => {
+    const low = totals[Math.max(0, i - reach)], total = totals[Math.min(count, i + reach + 1)].map((v, d) => v - low[d]);
+    const length = Math.sqrt(dot(total, total));
+    return length > 1e-9 ? dot(total, wanted) / length : 0;
+  });
+  const words = lines.map((_, i) => NEARBY.reduce((sum, weight, step) => sum + weight * (own[i + step - 3] || 0), 0));
+  const most = Math.max(...words), a = standard(alike), b = standard(around);
+  const scores = lines.map((_, i) => a[i] + b[i] + (most ? (1.5 * words[i]) / most : 0));
+  return lines.map((_, i) => i).filter((i) => own[i] > 0 || alike[i] >= CLOSE)
+    .sort((x, y) => scores[y] - scores[x] || x - y).slice(0, limit).map((i) => lines[i]);
+}
+
 const FILLER = new Set(["meet", "team", "list", "tell", "get", "made", "mak", "still"]);
-function reply(question, lines, notes) {
+function reply(question, lines, notes, meaning = null) {
   const asked = ASK.find(([, pattern]) => pattern.test(question));
   if (asked) {
     const [kind, pattern] = asked;
@@ -137,7 +169,7 @@ function reply(question, lines, notes) {
       return { kind, notes: chosen, lines: numbers.map((n) => lines[n - 1]) };
     }
   }
-  const found = findPassages(question, lines);
+  const found = findPassages(question, lines, 4, meaning);
   return { kind: found.length ? "passages" : "none", notes: [], lines: found };
 }
 

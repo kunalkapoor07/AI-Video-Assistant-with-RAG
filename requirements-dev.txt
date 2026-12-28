@@ -1,3 +1,5 @@
 -r requirements.txt
 httpx
+numpy
+onnxruntime
 playwright==1.66.1

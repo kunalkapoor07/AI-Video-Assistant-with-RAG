@@ -1,16 +1,77 @@
 """Open the browser demo in Chrome and compare it with the Python version."""
+import functools
+import http.server
 import json
+import threading
 import unittest
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 from playwright.sync_api import sync_playwright
 
 import build_browser_files
+from core import embedder
 from core.exports import calendar, markdown
 from core.meeting import as_dicts, find_notes, find_passages, read_transcript, reply
 from core.sample import SAMPLE_TRANSCRIPT
+from evaluation.real_meetings import vectors_for
 from evaluation.score import CASES
+
+
+OUT_OF_ORDER = "Café naïve, 42% \u2014 \"ok\"? Don't: ünïcode हिन्दी " + "x" * 300
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+class Meaning(unittest.TestCase):
+    """Search by meaning needs a real address, because browsers block it for files opened from disk."""
+
+    @classmethod
+    def setUpClass(cls):
+        folder = build_browser_files.OUTPUT.parent
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=folder))
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch(channel="chrome")
+        cls.page = cls.browser.new_page()
+        cls.page.goto(f"http://127.0.0.1:{cls.server.server_port}/index.html")
+        cls.page.check("#meaning")
+        cls.page.wait_for_function("meeting.vectors", timeout=60000)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def test_tokens_and_vectors_match_python(self):
+        texts = ["When is the launch?", OUT_OF_ORDER]
+        self.assertEqual(self.page.evaluate("texts => texts.map(model.tokens)", texts), [embedder.tokens(t) for t in texts])
+        theirs = np.array(self.page.evaluate("texts => model.embed(texts)", texts))
+        # The two runtimes round 8-bit numbers differently, so the vectors are close but not equal.
+        self.assertGreater((theirs * embedder.embed(texts)).sum(axis=1).min(), 0.98)
+
+    def test_ranking_matches_python(self):
+        for case in json.loads(CASES.read_text(encoding="utf-8")):
+            lines = read_transcript(case["transcript"])
+            vectors, asked = vectors_for(lines), embedder.embed([question for question, _ in case["asks"]]).tolist()
+            for (question, _), vector in zip(case["asks"], asked):
+                with self.subTest(question=question):
+                    theirs = self.page.evaluate("([t, q, m]) => findPassages(q, readTranscript(t), 4, m).map(l => l.number)",
+                                                [case["transcript"], question, [vectors, vector]])
+                    self.assertEqual(theirs, [line.number for line in find_passages(question, lines, 4, (vectors, vector))])
+
+    def test_other_words_find_the_line_and_other_subjects_find_nothing(self):
+        for question, answer in (("Which date do we go live?", "14 May"), ("What is the capital of France?", "Nothing in the transcript")):
+            self.page.fill("#question", question)
+            self.page.press("#question", "Enter")
+            self.page.wait_for_function("q => document.querySelector('#chat').lastElementChild?.textContent.startsWith(q)", arg=question)
+            self.assertIn(answer, self.page.locator("#chat > li").last.inner_text())
 
 
 class Browser(unittest.TestCase):
@@ -79,6 +140,11 @@ class Browser(unittest.TestCase):
         self.assertEqual(self.page.evaluate("document.activeElement.id"), "line-5")
         self.page.click("#back")
         self.assertTrue(moment.evaluate("node => node === document.activeElement"))
+
+    def test_search_by_meaning_explains_why_it_cannot_start_from_disk(self):
+        self.page.click("#meaning")
+        self.page.wait_for_function("document.querySelector('#meaning-note').textContent.includes('needs the live page')")
+        self.assertFalse(self.page.is_checked("#meaning"))
 
     def test_own_transcript_is_shown_as_text(self):
         self.page.click("#open-load")

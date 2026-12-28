@@ -34,7 +34,9 @@
           <button class="primary">Ask</button>
         </form>
         <p id="tries" class="tries"></p>
-        <p class="small">Answers quote the transcript word for word. No AI model runs on this page, so a differently worded question can miss.</p>
+        <label class="switch"><input type="checkbox" id="meaning" role="switch"> <span>Also search by meaning</span></label>
+        <p class="small" id="meaning-note" aria-live="polite"></p>
+        <p class="small">Answers quote the transcript word for word.</p>
       </section>
 
       <section aria-labelledby="actions-title">
